@@ -78,6 +78,31 @@ pipeline {
                 }
             }
         }
+
+        stage('Deploy to Kubernetes') {
+            steps {
+                echo 'Deploying application to KIND Kubernetes cluster'
+
+                withCredentials([
+                    file(
+                        credentialsId: 'kubernetes-config',
+                        variable: 'KUBECONFIG'
+                    )
+                ]) {
+                    sh '''
+                        kubectl get nodes
+
+                        kubectl set image deployment/task-management-api \
+                            task-management-api=${DOCKER_IMAGE}:${BUILD_NUMBER}
+
+                        kubectl rollout status deployment/task-management-api \
+                            --timeout=180s
+
+                        kubectl get pods
+                    '''
+                }
+            }
+        }
     }
 
     post {
