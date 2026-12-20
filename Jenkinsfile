@@ -3,6 +3,7 @@ pipeline {
 
     options {
         skipDefaultCheckout(true)
+        timestamps()
     }
 
     environment {
@@ -13,7 +14,7 @@ pipeline {
 
         stage('Checkout') {
             steps {
-                echo 'Checking out source code from GitHub'
+                echo 'Checking out code from GitHub'
                 checkout scm
             }
         }
@@ -24,6 +25,7 @@ pipeline {
 
                 sh '''
                     python3 -m venv .venv
+                    .venv/bin/pip install --upgrade pip
                     .venv/bin/pip install -r requirements.txt
                 '''
             }
@@ -31,10 +33,11 @@ pipeline {
 
         stage('Run Tests') {
             steps {
-                echo 'Running pytest'
+                echo 'Running Python tests'
 
                 sh '''
-                    .venv/bin/pytest -v
+                    export PYTHONPATH="$WORKSPACE"
+                    .venv/bin/pytest -v tests/
                 '''
             }
         }
@@ -45,8 +48,8 @@ pipeline {
 
                 sh '''
                     docker build \
-                    -t ${DOCKER_IMAGE}:${BUILD_NUMBER} \
-                    -t ${DOCKER_IMAGE}:latest .
+                        -t ${DOCKER_IMAGE}:${BUILD_NUMBER} \
+                        -t ${DOCKER_IMAGE}:latest .
                 '''
             }
         }
@@ -61,8 +64,11 @@ pipeline {
                     )
                 ]) {
                     sh '''
+                        set +x
+
                         echo "$DOCKER_TOKEN" | docker login \
-                        -u "$DOCKER_USER" --password-stdin
+                            --username "$DOCKER_USER" \
+                            --password-stdin
 
                         docker push ${DOCKER_IMAGE}:${BUILD_NUMBER}
                         docker push ${DOCKER_IMAGE}:latest
